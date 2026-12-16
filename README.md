@@ -12,7 +12,7 @@ Stack: Next.js (hospedado na Vercel) + Supabase (login, banco e arquivos).
 
 ### 1. Supabase
 1. Crie uma conta em [supabase.com](https://supabase.com) e um projeto novo. Em **Region**, escolha **South America (São Paulo)** (os dados ficam no Brasil).
-2. No projeto, abra **SQL Editor > New query**, cole todo o conteúdo de [`supabase/migrations/0001_inicial.sql`](supabase/migrations/0001_inicial.sql) e clique **Run**.
+2. No projeto, abra **SQL Editor > New query**, cole todo o conteúdo de [`supabase/migrations/0001_inicial.sql`](supabase/migrations/0001_inicial.sql) e clique **Run**. Repita com [`0002_restringir_funcoes.sql`](supabase/migrations/0002_restringir_funcoes.sql).
 3. Em **Authentication > Sign In / Providers**, desligue **Allow new users to sign up** (só o administrador cria logins).
 4. Em **Project Settings > API Keys**, anote:
    - a **Project URL**
