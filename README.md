@@ -58,8 +58,11 @@ npm run typecheck
 
 - PDFs digitais (CNH-e e CRLV-e baixados dos apps oficiais) têm texto. O sistema lê esse texto com o pdf.js **no navegador do solicitante**: o documento não passa por nenhum serviço de terceiros.
 - Cada campo só é preenchido se tiver o formato certo (CPF e CNPJ com dígito verificador válido, placa, RENAVAM, chassi de 17 caracteres, datas). Na dúvida, fica em branco com o aviso "confira no original".
-- **Fotos e PDFs digitalizados não são lidos** nesta versão; o consultor vê o aviso e abre o original. Dá para acrescentar OCR depois, se as fotos forem frequentes.
-- Os padrões estão em [`lib/extracao.ts`](lib/extracao.ts). Se algum documento real vier com campo não lido, ajuste ali e acrescente um caso em `lib/extracao.test.ts`.
+- **PDFs só com imagem** (é o caso da CNH-e e do CRLV-e baixados do gov.br) **e fotos** passam por OCR (tesseract.js), também no navegador. Leva de 5 a 15 segundos por documento.
+  - CRLV: os campos são achados pela posição dos rótulos (PLACA, CHASSI, NOME...).
+  - CNH: nome, registro, nascimento e validade vêm da faixa MRZ do verso, que tem dígitos verificadores; o cartão é lido de novo ampliado para CPF, categoria e filiação.
+  - Nomes não têm como ser validados e podem vir com uma letra trocada; por isso o consultor vê o aviso "dados lidos da imagem: confira com o original".
+- Os padrões estão em [`lib/extracao.ts`](lib/extracao.ts) (PDF com texto) e [`lib/ocr-campos.ts`](lib/ocr-campos.ts) (OCR). Se algum documento real vier com campo não lido, ajuste ali e acrescente um caso em `lib/extracao.test.ts`.
 
 ## Segurança e LGPD
 

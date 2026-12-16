@@ -5,6 +5,7 @@ import { toast } from "@/components/copiar";
 import { CONJ, TIPOS, slotsFor, type Campo, type Conjunto, type TipoConsulta } from "@/lib/dominio";
 import { extrairDeTexto } from "@/lib/extracao";
 import { textoDoPdf } from "@/lib/pdf-texto";
+import { lerPorOcr } from "@/lib/ocr-navegador";
 import { supabaseNavegador } from "@/lib/supabase/client";
 
 type Anexo = { file: File; campos: Campo[]; leitura: string | null; lendo: boolean };
@@ -34,15 +35,32 @@ export default function NovaSolicitacao({ usuarioId }: { usuarioId: string }) {
       return;
     }
     setAtt((a) => ({ ...a, [papel]: { file, campos: [], leitura: null, lendo: true } }));
-    let r;
-    if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
+    const ehPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
+    let r = extrairDeTexto(tipoDoc, null);
+    // 1) PDF com texto: leitura direta, instantânea.
+    if (ehPdf) {
       try {
         r = extrairDeTexto(tipoDoc, await textoDoPdf(file));
+      } catch {}
+    }
+    // 2) PDF só com imagem (comum nos documentos do gov.br) ou foto: OCR.
+    const lidos = (x: typeof r) => x.campos.filter((c) => c.v != null).length;
+    if (lidos(r) < r.campos.length) {
+      try {
+        const campos = await lerPorOcr(tipoDoc, file);
+        const juntos = r.campos.map((c, i) => ({ k: c.k, v: c.v ?? campos[i]?.v ?? null }));
+        const n = juntos.filter((c) => c.v != null).length;
+        r = {
+          campos: juntos,
+          leitura: n === 0
+            ? "Não foi possível ler este documento. Pegue as informações no arquivo original."
+            : lidos(r) === 0
+              ? "Dados lidos da imagem do documento: confira com o original antes de consultar."
+              : null,
+        };
       } catch {
-        r = extrairDeTexto(tipoDoc, null, "Não foi possível abrir o PDF para leitura. Pegue as informações no arquivo original.");
+        if (!lidos(r)) r = extrairDeTexto(tipoDoc, null, "Não foi possível ler este documento. Pegue as informações no arquivo original.");
       }
-    } else {
-      r = extrairDeTexto(tipoDoc, null, "Foto não é lida automaticamente. Pegue as informações no arquivo original.");
     }
     setAtt((a) => (a[papel]?.file === file ? { ...a, [papel]: { file, ...r, lendo: false } } : a));
   }
@@ -145,7 +163,7 @@ export default function NovaSolicitacao({ usuarioId }: { usuarioId: string }) {
           const a = att[s.papel];
           const lidos = a?.campos.filter((c) => c.v != null).length ?? 0;
           return (
-            <div key={s.papel} className={`slot ${a ? (a.leitura || lidos < a.campos.length ? "warn" : "has") : ""}`}>
+            <div key={s.papel} className={`slot ${a ? (a.lendo ? "" : lidos < a.campos.length ? "warn" : "has") : ""}`}>
               <b>
                 {s.papel}
                 <small>{s.tipo}</small>
@@ -166,8 +184,8 @@ export default function NovaSolicitacao({ usuarioId }: { usuarioId: string }) {
                     <br />
                     <span className="note">
                       {a.lendo
-                        ? "Lendo documento…"
-                        : a.leitura
+                        ? "Lendo documento… (pode levar até 30 segundos)"
+                        : lidos === 0
                           ? "Não deu para ler automaticamente; o consultor vai conferir no original."
                           : `${lidos} de ${a.campos.length} campos lidos`}
                     </span>
